@@ -42,10 +42,18 @@ let configured = OpenRouterModel(
 
 Use either model with `LanguageModelSession`. Structured output requires an object at the root of the schema. Tools and structured requests require a compatible provider route. Attachments and explicit reasoning levels are unsupported.
 
-Catch `LanguageModelError` for rate limits, refusals, timeouts, and unsupported capabilities. `OpenRouterError` covers provider and stream failures. Check transcript response metadata for `openrouter.id`, `openrouter.model`, and `openrouter.finishReason`. A text response ending in `length` is partial.
+Catch `LanguageModelError` for rate limits, refusals, timeouts, and unsupported capabilities. `OpenRouterError` covers provider and stream failures. Check transcript response metadata for `openrouter.id`, `openrouter.model`, and `openrouter.finishReason`. A text response ending in `length` is partial. Structured generation throws `OpenRouterError.incompleteResponse` for a token limit or an unfinished JSON object. Invalid field types can throw `GeneratedContent.ParsingError`.
 
 ## Migration and tests
 
 Replace `OpenRouterModel(slug:apikey:)` with `OpenRouterModel(_:apiKey:)`. Use Apple's session, transcript, and generation options. The package uses URLSession and has no external dependencies.
 
-Run `swift test` offline. For an optional billable check outside CI, set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` securely in the environment, then run `OPENROUTER_LIVE=1 swift test --filter liveText`.
+Run `swift test` for the offline suite. These optional checks run outside CI.
+
+| Command | What it checks |
+| --- | --- |
+| `OPENROUTER_CATALOG=1 swift test --filter liveCatalog` | Public catalog discovery for a model supporting structured output and tools. Defaults to `openai/gpt-4o-mini`. No key or generation request. |
+| `OPENROUTER_LIVE=1 swift test --filter liveText` | One billable text request with a 32-token output limit. |
+| `OPENROUTER_LIVE=advanced swift test --filter liveCapabilities` | A nested forecast and a local weather tool round trip. Up to three billable requests with a 128-token output limit each. |
+
+Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` securely in the environment for billable checks. Choose a model supporting both features for the advanced test.

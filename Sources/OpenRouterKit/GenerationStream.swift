@@ -7,7 +7,7 @@ struct GenerationStream {
     private let decoder: JSONDecoder
     private let toolNames: Set<String>
     private let requiresTool: Bool
-    private let isStructured: Bool
+    private var structuredJSON: String?
     private var metadata = [String: String]()
     private var sentMetadata = false
     private var sentText = false
@@ -21,7 +21,7 @@ struct GenerationStream {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         toolNames = Set(request.tools?.map(\.function.name) ?? [])
         requiresTool = request.toolChoice == "required"
-        isStructured = request.responseFormat != nil
+        structuredJSON = request.responseFormat == nil ? nil : ""
     }
 
     mutating func receive(_ data: Data) async throws {
@@ -51,6 +51,7 @@ struct GenerationStream {
                 await channel.send(.response(action: .updateMetadata(metadata)))
                 sentMetadata = true
             }
+            structuredJSON?.append(text)
             await channel.send(.response(action: .appendText(text, tokenCount: 0)))
             sentText = true
         }
@@ -83,7 +84,14 @@ struct GenerationStream {
             }
         } else {
             guard sentText, calls.isEmpty, !requiresTool else { throw OpenRouterError.invalidResponse }
-            if isStructured && finishReason == "length" { throw OpenRouterError.incompleteResponse }
+            if let structuredJSON {
+                // Foundation Models can decode partial JSON for snapshots, even if
+                // every required property arrived before the closing braces.
+                guard finishReason != "length" else { throw OpenRouterError.incompleteResponse }
+                let content = try GeneratedContent(json: structuredJSON)
+                guard content.isComplete else { throw OpenRouterError.incompleteResponse }
+                guard case .structure = content.kind else { throw OpenRouterError.invalidResponse }
+            }
             await channel.send(.response(action: .updateMetadata(finalMetadata)))
         }
         if let usage {
