@@ -40,9 +40,24 @@ let configured = OpenRouterModel(
 )
 ```
 
-Use either model with `LanguageModelSession`. Structured output requires an object at the root of the schema. Tools and structured requests require a compatible provider route. Attachments and explicit reasoning levels are unsupported.
+Use either model with `LanguageModelSession`. Structured output requires an object at the root of the schema. Tools and structured requests require a compatible provider route. Explicit reasoning levels are unsupported.
 
 Catch `LanguageModelError` for rate limits, refusals, timeouts, and unsupported capabilities. `OpenRouterError` covers provider and stream failures. Check transcript response metadata for `openrouter.id`, `openrouter.model`, and `openrouter.finishReason`. A text response ending in `length` is partial. Structured generation throws `OpenRouterError.incompleteResponse` for a token limit or an unfinished JSON object. Invalid field types can throw `GeneratedContent.ParsingError`.
+
+## Images and files
+
+Use a model with `.vision` for image prompts. Discovery reads the catalog's image and file input modalities. Use a local file URL or in-memory image with the standard Foundation Models image initializer. OpenRouterKit encodes local images as PNG and never sends local paths.
+
+```swift
+let vision = OpenRouterModel(modelID, apiKey: key, capabilities: [.vision])
+let prompt = Prompt {
+    "Describe this image."
+    Attachment(imageURL: imageURL)
+}
+let result = try await LanguageModelSession(model: vision).respond(to: prompt)
+```
+
+On OS 27.2 or later, pass a trusted HTTPS link with `Attachment(try OpenRouterAttachment(imageURL: url))`. The full URL including its query string goes to the provider. Alternatively, use `Attachment(try OpenRouterAttachment(data: bytes, type: .png))` inside a prompt for original PNG, JPEG, GIF or WebP bytes. PDF data uses `.pdf` as the content type and requires a model configured for `.pdf`. PDF parsing may incur additional costs. The caller should check file types and sizes and obtain permission to share the content. Text-only messages retain their string representation.
 
 ## Migration and tests
 

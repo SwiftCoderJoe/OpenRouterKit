@@ -6,6 +6,7 @@ public enum OpenRouterError: Error, Equatable, LocalizedError {
     case invalidAPIKey
     case insufficientCredits
     case modelNotFound
+    case invalidAttachment
     case invalidOptions
     case requestFailed(statusCode: Int)
     case invalidResponse
@@ -17,6 +18,7 @@ public enum OpenRouterError: Error, Equatable, LocalizedError {
         case .invalidAPIKey: "Check the OpenRouter API key."
         case .insufficientCredits: "The OpenRouter account has insufficient credits."
         case .modelNotFound: "The model is missing from the OpenRouter catalog."
+        case .invalidAttachment: "Unsupported, empty or unreadable attachment."
         case .invalidOptions: "The generation options conflict or exceed the supported range."
         case .requestFailed(let status): "OpenRouter rejected the request (code \(status))."
         case .invalidResponse: "OpenRouter returned an invalid response."

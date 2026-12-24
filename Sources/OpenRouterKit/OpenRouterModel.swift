@@ -7,6 +7,8 @@ public struct OpenRouterModel: LanguageModel {
     public enum Capability: Sendable, Hashable {
         case guidedGeneration
         case toolCalling
+        case vision
+        case pdf
     }
 
     /// Preferences for routing between providers of the same model.
@@ -27,6 +29,7 @@ public struct OpenRouterModel: LanguageModel {
     public let id: String
     public let routing: Routing
     public let capabilities: LanguageModelCapabilities
+    public let supportsPDF: Bool
     private let apiKey: @Sendable () async throws -> String
     var client = OpenRouterClient()
 
@@ -50,10 +53,13 @@ public struct OpenRouterModel: LanguageModel {
         self.id = id
         self.apiKey = apiKey
         self.routing = routing
-        self.capabilities = .init(capabilities.map { capability in
+        self.supportsPDF = capabilities.contains(.pdf)
+        self.capabilities = .init(capabilities.compactMap { capability in
             switch capability {
             case .guidedGeneration: .guidedGeneration
             case .toolCalling: .toolCalling
+            case .vision: .vision
+            case .pdf: nil
             }
         })
     }

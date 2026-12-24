@@ -9,9 +9,13 @@ struct OpenRouterClient: Sendable {
         struct Catalog: Decodable {
             struct Model: Decodable {
                 let id: String
+                struct Architecture: Decodable {
+                    let input_modalities: [String]?
+                }
+                let architecture: Architecture?
                 let supportedParameters: [String]?
                 enum CodingKeys: String, CodingKey {
-                    case id
+                    case id, architecture
                     case supportedParameters = "supported_parameters"
                 }
             }
@@ -25,6 +29,9 @@ struct OpenRouterClient: Sendable {
         var result: Set<OpenRouterModel.Capability> = []
         if parameters.contains("tools") { result.insert(.toolCalling) }
         if parameters.contains("structured_outputs") { result.insert(.guidedGeneration) }
+        let inputs = model.architecture?.input_modalities ?? []
+        if inputs.contains("image") { result.insert(.vision) }
+        if inputs.contains("file") { result.insert(.pdf) }
         return result
     }
 

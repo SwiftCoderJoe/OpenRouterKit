@@ -83,7 +83,7 @@ struct ChatRequest: Encodable {
             throw OpenRouterError.invalidOptions
         }
 
-        messages = try request.transcript.map(Message.init)
+        messages = try request.transcript.map { try Message($0, model: model) }
         temperature = options.temperature
         maxTokens = options.maximumResponseTokens
         if let maxTokens, maxTokens <= 0 { throw OpenRouterError.invalidOptions }
@@ -128,7 +128,20 @@ struct ChatRequest: Encodable {
 extension ChatRequest {
     struct Message: Encodable {
         let role: String
-        var content: String?
+        enum Content: Encodable {
+            case text(String)
+            case parts([Part])
+
+            func encode(to encoder: Encoder) throws {
+                var value = encoder.singleValueContainer()
+                switch self {
+                case .text(let text): try value.encode(text)
+                case .parts(let parts): try value.encode(parts)
+                }
+            }
+        }
+
+        var content: Content?
         var toolCalls: [Call]?
         var toolCallID: String?
 
@@ -149,7 +162,7 @@ extension ChatRequest {
             }
         }
 
-        init(_ entry: Transcript.Entry) throws {
+        init(_ entry: Transcript.Entry, model: OpenRouterModel) throws {
             func unsupported() -> LanguageModelError {
                 .unsupportedTranscriptContent(.init(unsupportedContent: [entry],
                                                     debugDescription: "Unsupported transcript entry or segment."))
@@ -178,13 +191,28 @@ extension ChatRequest {
             default:
                 throw unsupported()
             }
-            content = try segments.map { segment in
+            var parts = [Part]()
+            var buffer = ""
+            for segment in segments {
                 switch segment {
-                case .text(let text): text.content
-                case .structure(let value): value.content.jsonString
+                case .text(let text): buffer += text.content
+                case .structure(let value): buffer += value.content.jsonString
+                case .attachment(let attachment):
+                    guard role == "user" else { throw unsupported() }
+                    if !buffer.isEmpty {
+                        parts.append(Part(type: "text", text: buffer))
+                        buffer = ""
+                    }
+                    parts.append(try Part.attachment(attachment, model: model))
                 default: throw unsupported()
                 }
-            }.joined()
+            }
+            if parts.isEmpty {
+                content = .text(buffer)
+            } else {
+                if !buffer.isEmpty { parts.append(Part(type: "text", text: buffer)) }
+                content = .parts(parts)
+            }
         }
     }
 }
